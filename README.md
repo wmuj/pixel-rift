@@ -22,7 +22,7 @@ Navigate shifting pixel dimensions, combine elemental relics, and survive escala
 
 ## Development Roadmap
 - [x] Core concept & game design document
-- [ ] Base movement, combat loop, and enemy wave spawner
+- [x] Base movement, combat loop, and enemy wave spawner — playable now in `index.html` (open it in a browser, no build needed)
 - [ ] Relic synergy system & procedural arena events
 - [ ] Playtest build on Web & Android
 - [ ] Localization (EN / ZH) & public demo release
