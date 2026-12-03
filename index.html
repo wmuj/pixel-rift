@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>PIXEL RIFT — CodeStack Studio</title>
+<style>
+  :root {
+    --bg: #0d0b1e;
+    --panel: #17142e;
+    --ink: #e8e6ff;
+    --dim: #8f8ab8;
+    --accent: #2ec4b6;
+    --accent2: #ff6b35;
+    --danger: #ff4d6d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "Courier New", ui-monospace, monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: none;
+  }
+  #wrap {
+    position: relative;
+    width: min(96vw, calc(96vh * 16 / 9));
+    aspect-ratio: 16 / 9;
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    background: #0d0b1e;
+    border: 3px solid #3b2f6b;
+    box-shadow: 0 0 32px rgba(80, 60, 200, 0.35);
+  }
+  .overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: rgba(13, 11, 30, 0.82);
+    text-align: center;
+    padding: 16px;
+    z-index: 5;
+  }
+  .hidden { display: none !important; }
+  h1 {
+    font-size: clamp(28px, 6vw, 54px);
+    letter-spacing: 0.18em;
+    color: var(--accent);
+    text-shadow: 3px 3px 0 #7b2fbe, 6px 6px 0 rgba(0,0,0,0.6);
+  }
+  h1 .rift { color: var(--accent2); }
+  h2 { font-size: clamp(20px, 4vw, 34px); letter-spacing: 0.14em; color: var(--danger); text-shadow: 2px 2px 0 #000; }
+  .sub { color: var(--dim); font-size: clamp(11px, 1.6vw, 15px); letter-spacing: 0.08em; }
+  .controls {
+    font-size: clamp(11px, 1.6vw, 14px);
+    line-height: 1.9;
+    color: var(--ink);
+    background: var(--panel);
+    border: 2px solid #3b2f6b;
+    padding: 10px 18px;
+    text-align: left;
+  }
+  .controls b { color: var(--accent); }
+  .relic-line { font-size: clamp(11px, 1.6vw, 14px); line-height: 1.8; color: var(--ink); }
+  .relic-line .ember { color: #ff6b35; }
+  .relic-line .frost { color: #90e0ef; }
+  .relic-line .volt { color: #ffd60a; }
+  button {
+    font-family: inherit;
+    font-size: clamp(15px, 2.4vw, 21px);
+    font-weight: bold;
+    letter-spacing: 0.12em;
+    color: #0d0b1e;
+    background: var(--accent);
+    border: none;
+    padding: 12px 34px;
+    cursor: pointer;
+    box-shadow: 0 4px 0 #157a70, 0 6px 0 rgba(0,0,0,0.5);
+  }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 #157a70; }
+  #banner {
+    position: absolute;
+    top: 34%;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: clamp(24px, 5vw, 44px);
+    font-weight: bold;
+    letter-spacing: 0.22em;
+    color: #fff;
+    text-shadow: 3px 3px 0 #7b2fbe, 0 0 18px rgba(124, 77, 255, 0.9);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s;
+    z-index: 4;
+  }
+  #stats { font-size: clamp(13px, 2vw, 18px); line-height: 1.9; }
+  #stats b { color: var(--accent2); }
+  /* ---- touch controls ---- */
+  #touchUI { position: absolute; inset: 0; z-index: 6; pointer-events: none; display: none; }
+  body.touch #touchUI { display: block; }
+  #joyZone { position: absolute; left: 0; bottom: 0; width: 45%; height: 70%; pointer-events: auto; }
+  #joyBase {
+    position: absolute; width: 84px; height: 84px; border-radius: 50%;
+    border: 3px solid rgba(232, 230, 255, 0.5); background: rgba(23, 20, 46, 0.4);
+    display: none; transform: translate(-50%, -50%);
+  }
+  #joyKnob {
+    position: absolute; width: 38px; height: 38px; border-radius: 50%;
+    background: rgba(46, 196, 182, 0.75); border: 2px solid #e8e6ff;
+    display: none; transform: translate(-50%, -50%);
+  }
+  #atkBtn {
+    position: absolute; right: 18px; bottom: 22px; width: 76px; height: 76px;
+    border-radius: 50%; border: 3px solid #e8e6ff;
+    background: rgba(255, 107, 53, 0.75); color: #fff;
+    font-family: inherit; font-size: 15px; font-weight: bold; letter-spacing: 0.05em;
+    pointer-events: auto; padding: 0; box-shadow: 0 4px 0 rgba(0,0,0,0.5);
+  }
+  #atkBtn:active { background: rgba(255, 107, 53, 1); transform: translateY(2px); }
+  #selftest {
+    position: absolute; left: 4px; bottom: 4px; z-index: 9;
+    font-size: 10px; color: #0f0; background: rgba(0,0,0,0.6); padding: 2px 4px;
+    display: none;
+  }
+  #selftest.on { display: block; }
+  #foot {
+    margin-top: 10px; font-size: 12px; color: var(--dim); letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="game" width="480" height="270"></canvas>
+
+    <div id="banner"></div>
+
+    <!-- Start menu -->
+    <div id="menu" class="overlay">
+      <h1>PIXEL <span class="rift">RIFT</span></h1>
+      <div class="sub">A FAST-PACED PIXEL ROGUELITE — CODESTACK STUDIO</div>
+      <div class="controls">
+        <b>MOVE</b> &nbsp;WASD / Arrow keys &nbsp;·&nbsp; touch joystick<br>
+        <b>AIM</b> &nbsp;&nbsp;Mouse &nbsp;·&nbsp; <b>ATTACK</b> &nbsp;Click / Space / ATK button<br>
+        <b>PAUSE</b> &nbsp;P / Esc &nbsp;·&nbsp; <b>RESTART</b> &nbsp;R
+      </div>
+      <div class="relic-line">
+        Relics drop from fallen anomalies:
+        <span class="ember">EMBER — burn</span> ·
+        <span class="frost">FROST — slow</span> ·
+        <span class="volt">VOLT — chain lightning</span>
+      </div>
+      <button id="startBtn">▶ START</button>
+      <div class="sub">Survive the waves. Grab relics. Don't let the rift take you.</div>
+    </div>
+
+    <!-- Pause -->
+    <div id="paused" class="overlay hidden">
+      <h2>PAUSED</h2>
+      <div class="sub">Press P / Esc to resume</div>
+      <button id="resumeBtn">RESUME</button>
+    </div>
+
+    <!-- Game over -->
+    <div id="gameover" class="overlay hidden">
+      <h2>RIFT CLAIMED YOU</h2>
+      <div id="stats"></div>
+      <button id="restartBtn">↻ PLAY AGAIN (R)</button>
+    </div>
+
+    <!-- Touch controls -->
+    <div id="touchUI">
+      <div id="joyZone"></div>
+      <div id="joyBase"></div>
+      <div id="joyKnob"></div>
+      <button id="atkBtn">ATK</button>
+    </div>
+
+    <div id="selftest"></div>
+  </div>
+  <div id="foot">PIXEL RIFT · prototype 1 · base movement · combat loop · wave spawner</div>
+
+<script>
+'use strict';
+/* ============================================================
+   PIXEL RIFT — prototype 1
+   Top-down arena survival roguelite.
+   Single file, no assets, no build step. Internal resolution
+   480x270, scaled up with pixelated rendering.
+   ============================================================ */
+
+// ---------- Config ----------
+const W = 480, H = 270;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+
+const CFG = {
+  playerSpeed: 84,        // px per second
+  playerMaxHp: 5,
+  attackCooldown: 0.38,   // seconds between swings
+  attackRange: 38,        // swing reach from player center
+  attackArc: Math.PI * 0.62, // ~112 degrees
+  attackDamage: 1,
+  invulnTime: 1.0,        // seconds of mercy after taking a hit
+  relicDropChance: 0.14,  // chance a kill drops a relic
+  waveBreather: 3.0,      // seconds between waves
+  burnDps: 1,             // ember burn damage per second
+  burnTime: 3.0,
+  frostSlow: 0.65,        // frost enemy speed multiplier
+  voltRange: 72,          // chain lightning jump range
+};
+
+// ---------- Palette ----------
+const PAL = {
+  bg: '#0d0b1e', grid: '#1a1733', border: '#3b2f6b',
+  player: '#2ec4b6', playerDark: '#157a70', skin: '#ffd9a0',
+  slime: '#7ee081', slimeDark: '#3f9e4d',
+  shard: '#4cc9f0', shardDark: '#1d7fb8',
+  brute: '#b388ff', bruteDark: '#6d4fc2',
+  ember: '#ff6b35', frost: '#90e0ef', volt: '#ffd60a',
+  heart: '#ff4d6d', heartEmpty: '#3a3358',
+  white: '#ffffff', ink: '#e8e6ff',
+};
+
+// ---------- Game state ----------
+let state = 'menu';           // 'menu' | 'playing' | 'paused' | 'gameover'
+let time = 0;                 // total running time (s)
+let wave = 0, score = 0, kills = 0;
+let enemies = [], particles = [], pickups = [], floaters = [], voltFx = [];
+let spawnQueue = [];          // enemy types waiting to spawn this wave
+let spawnTimer = 0, breatherTimer = 0;
+let shake = 0;                // screen shake magnitude (px)
+let bgDots = [];              // precomputed decorative background pixels
+
+const player = {
+  x: W / 2, y: H / 2, r: 7,
+  hp: CFG.playerMaxHp, maxHp: CFG.playerMaxHp,
+  face: -Math.PI / 2,         // aim angle (radians)
+  moveAngle: -Math.PI / 2,
+  attackCd: 0, invuln: 0,
+  swingT: 0, swingAngle: 0,   // swing animation timer/angle
+  relics: { ember: false, frost: false, volt: false },
+};
+
+// ---------- Input ----------
+const keys = {};
+let mouse = { x: W / 2, y: H / 2 - 40, inside: false };
+const joy = { active: false, id: null, baseX: 0, baseY: 0, dx: 0, dy: 0 };
+
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) {
+  document.body.classList.add('touch');
+}
+
+// ---------- DOM refs ----------
+const $ = (id) => document.getElementById(id);
+const menuEl = $('menu'), pausedEl = $('paused'), overEl = $('gameover'),
+      bannerEl = $('banner'), statsEl = $('stats'),
+      joyZone = $('joyZone'), joyBase = $('joyBase'), joyKnob = $('joyKnob'),
+      atkBtn = $('atkBtn');
+
+// ---------- Helpers ----------
+const TAU = Math.PI * 2;
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (ax, ay, bx, by) => Math.hypot(bx - ax, by - ay);
+function angleDiff(a, b) {
+  let d = (a - b) % TAU;
+  if (d > Math.PI) d -= TAU;
+  if (d < -Math.PI) d += TAU;
+  return Math.abs(d);
+}
+// Convert a client (page) point to internal canvas coordinates.
+function toGameCoords(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: (clientX - r.left) / r.width * W,
+    y: (clientY - r.top) / r.height * H,
+  };
+}
+function showBanner(text, ms = 1600) {
+  bannerEl.textContent = text;
+  bannerEl.style.opacity = '1';
+  clearTimeout(showBanner._t);
+  showBanner._t = setTimeout(() => { bannerEl.style.opacity = '0'; }, ms);
+}
+function addFloater(x, y, text, color) {
+  floaters.push({ x, y, text, color: color || PAL.ink, t: 0.9 });
+}
+function burst(x, y, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, TAU), s = rand(speed * 0.3, speed);
+    particles.push({
+      x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+      t: rand(0.25, 0.6), max: 0.6, color, size: rand(1, 3),
+    });
+  }
+}
+</script>
+
+<script>
+// ---------- Enemy definitions ----------
+const ENEMY_TYPES = {
+  slime: { hp: 2, speed: 24, r: 8, dmg: 1, color: PAL.slime, dark: PAL.slimeDark, score: 10 },
+  shard: { hp: 1, speed: 44, r: 6, dmg: 1, color: PAL.shard, dark: PAL.shardDark, score: 15 },
+  brute: { hp: 6, speed: 18, r: 12, dmg: 1, color: PAL.brute, dark: PAL.bruteDark, score: 30 },
+};
+
+function makeEnemy(type, x, y) {
+  const def = ENEMY_TYPES[type];
+  // Slight HP scaling so later waves stay threatening.
+  const hpBonus = Math.floor(wave / 4);
+  return {
+    type, x, y, r: def.r,
+    hp: def.hp + hpBonus, maxHp: def.hp + hpBonus,
+    speed: def.speed + wave * 1.4,
+    dmg: def.dmg, color: def.color, dark: def.dark, score: def.score,
+    flash: 0, burnT: 0, burnDps: 0, hitCd: 0, wob: rand(0, TAU),
+  };
+}
+
+// Spawn at a random arena edge, away from the player.
+function spawnEnemy(type, x, y) {
+  if (x === undefined || y === undefined) {
+    for (let tries = 0; tries < 12; tries++) {
+      const side = Math.floor(rand(0, 4));
+      if (side === 0) { x = rand(16, W - 16); y = 14; }
+      else if (side === 1) { x = rand(16, W - 16); y = H - 14; }
+      else if (side === 2) { x = 14; y = rand(16, H - 16); }
+      else { x = W - 14; y = rand(16, H - 16); }
+      if (dist(x, y, player.x, player.y) > 100) break;
+    }
+  }
+  enemies.push(makeEnemy(type, x, y));
+}
+
+// ---------- Waves ----------
+function buildWaveQueue(n) {
+  const q = [];
+  const count = 5 + n * 3;
+  for (let i = 0; i < count; i++) {
+    let type = 'slime';
+    const roll = Math.random();
+    if (n >= 3 && roll < 0.15) type = 'brute';
+    else if (n >= 2 && roll < 0.45) type = 'shard';
+    q.push(type);
+  }
+  return q;
+}
+
+function startWave(n) {
+  wave = n;
+  spawnQueue = buildWaveQueue(n);
+  spawnTimer = 0.4;
+  showBanner('WAVE ' + n);
+}
+
+function waveCleared() {
+  return spawnQueue.length === 0 && enemies.length === 0;
+}
+
+// ---------- Relic pickups ----------
+const RELICS = {
+  ember: { name: 'EMBER', color: PAL.ember, desc: 'attacks ignite (burn)' },
+  frost: { name: 'FROST', color: PAL.frost, desc: 'enemies slowed' },
+  volt:  { name: 'VOLT',  color: PAL.volt,  desc: 'hits chain lightning' },
+};
+
+function spawnPickup(x, y, kind) {
+  pickups.push({ x, y, kind, t: 0, life: 12 });
+}
+
+function applyRelic(kind) {
+  player.relics[kind] = true;
+  const r = RELICS[kind];
+  addFloater(player.x, player.y - 16, r.name + '!', r.color);
+  burst(player.x, player.y, r.color, 14, 60);
+  showBanner(r.name + ' RELIC!', 1100);
+}
+
+// ---------- Combat ----------
+function doAttack() {
+  if (state !== 'playing' || player.attackCd > 0) return;
+  player.attackCd = CFG.attackCooldown;
+  player.swingT = 0.18;
+  player.swingAngle = player.face;
+  let hitAny = false;
+
+  // Enemies inside the swing arc and range take a hit.
+  for (const e of [...enemies]) {
+    const d = dist(player.x, player.y, e.x, e.y);
+    if (d > CFG.attackRange + e.r) continue;
+    const ang = Math.atan2(e.y - player.y, e.x - player.x);
+    if (angleDiff(ang, player.face) > CFG.attackArc / 2 + 0.15) continue;
+    hitAny = true;
+    damageEnemy(e, CFG.attackDamage, Math.cos(ang) * 26, Math.sin(ang) * 26);
+    // VOLT: chain lightning jumps to the nearest other enemy in range.
+    if (player.relics.volt) {
+      let best = null, bestD = CFG.voltRange;
+      for (const o of enemies) {
+        if (o === e) continue;
+        const od = dist(e.x, e.y, o.x, o.y);
+        if (od < bestD) { best = o; bestD = od; }
+      }
+      if (best) {
+        voltFx.push({ x1: e.x, y1: e.y, x2: best.x, y2: best.y, t: 0.16 });
+        damageEnemy(best, 1, 0, 0);
+      }
+    }
+  }
+  if (hitAny) shake = Math.max(shake, 1.5);
+}
+
+function damageEnemy(e, dmg, kx, ky) {
+  e.hp -= dmg;
+  e.flash = 0.12;
+  e.x += kx || 0;
+  e.y += ky || 0;
+  if (player.relics.ember) { e.burnT = CFG.burnTime; e.burnDps = CFG.burnDps; }
+  burst(e.x, e.y, e.color, 4, 40);
+  if (e.hp <= 0) killEnemy(e);
+}
+
+function killEnemy(e) {
+  const i = enemies.indexOf(e);
+  if (i >= 0) enemies.splice(i, 1);
+  score += e.score;
+  kills++;
+  burst(e.x, e.y, e.color, 12, 70);
+  burst(e.x, e.y, PAL.white, 4, 50);
+  addFloater(e.x, e.y - 8, '+' + e.score, e.color);
+  shake = Math.max(shake, 2);
+  if (Math.random() < CFG.relicDropChance) {
+    const kinds = Object.keys(RELICS).filter((k) => !player.relics[k]);
+    if (kinds.length > 0) {
+      spawnPickup(e.x, e.y, kinds[Math.floor(Math.random() * kinds.length)]);
+    }
+  }
+}
+
+function hurtPlayer(dmg, fromX, fromY) {
+  if (player.invuln > 0 || state !== 'playing') return;
+  player.hp -= dmg;
+  player.invuln = CFG.invulnTime;
+  shake = 6;
+  burst(player.x, player.y, PAL.danger, 10, 60);
+  // Knock the player away from the attacker.
+  const a = Math.atan2(player.y - fromY, player.x - fromX);
+  player.x = clamp(player.x + Math.cos(a) * 10, 14, W - 14);
+  player.y = clamp(player.y + Math.sin(a) * 10, 14, H - 14);
+  if (player.hp <= 0) gameOver();
+}
+
+// ---------- Flow ----------
+function resetRun() {
+  enemies = []; particles = []; pickups = []; floaters = []; voltFx = [];
+  spawnQueue = []; spawnTimer = 0; breatherTimer = 0; shake = 0;
+  wave = 0; score = 0; kills = 0;
+  player.x = W / 2; player.y = H / 2;
+  player.hp = CFG.playerMaxHp;
+  player.face = -Math.PI / 2; player.moveAngle = -Math.PI / 2;
+  player.attackCd = 0; player.invuln = 0; player.swingT = 0;
+  player.relics = { ember: false, frost: false, volt: false };
+  // Decorative background pixels, fixed per run.
+  bgDots = [];
+  for (let i = 0; i < 90; i++) {
+    bgDots.push({ x: rand(6, W - 6), y: rand(6, H - 6), c: Math.random() < 0.5 ? '#1e1a3d' : '#241f4a' });
+  }
+}
+
+function startGame() {
+  resetRun();
+  state = 'playing';
+  menuEl.classList.add('hidden');
+  overEl.classList.add('hidden');
+  pausedEl.classList.add('hidden');
+  startWave(1);
+}
+
+function gameOver() {
+  state = 'gameover';
+  statsEl.innerHTML =
+    'SCORE <b>' + score + '</b> &nbsp;·&nbsp; WAVE <b>' + wave + '</b> &nbsp;·&nbsp; KILLS <b>' + kills + '</b><br>' +
+    'Relics: <b>' + (Object.keys(player.relics).filter((k) => player.relics[k]).map((k) => RELICS[k].name).join(', ') || 'none') + '</b>';
+  overEl.classList.remove('hidden');
+}
+
+function togglePause() {
+  if (state === 'playing') {
+    state = 'paused';
+    pausedEl.classList.remove('hidden');
+  } else if (state === 'paused') {
+    state = 'playing';
+    pausedEl.classList.add('hidden');
+  }
+}
+
+// ---------- Update ----------
+function update(dt) {
+  time += dt;
+  shake = Math.max(0, shake - dt * 14);
+
+  // --- player movement ---
+  let mx = 0, my = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+  if (joy.active) { mx = joy.dx; my = joy.dy; }
+  const len = Math.hypot(mx, my);
+  if (len > 0.01) {
+    mx /= Math.max(1, len); my /= Math.max(1, len);
+    player.x = clamp(player.x + mx * CFG.playerSpeed * dt, 12, W - 12);
+    player.y = clamp(player.y + my * CFG.playerSpeed * dt, 12, H - 12);
+    player.moveAngle = Math.atan2(my, mx);
+  }
+
+  // --- aim: mouse on desktop, movement direction on touch ---
+  if (document.body.classList.contains('touch')) {
+    if (len > 0.01) player.face = player.moveAngle;
+  } else if (mouse.inside) {
+    player.face = Math.atan2(mouse.y - player.y, mouse.x - player.x);
+  } else if (len > 0.01) {
+    player.face = player.moveAngle;
+  }
+
+  // --- attack input ---
+  if (keys['Space'] || mouse.down) doAttack();
+  player.attackCd = Math.max(0, player.attackCd - dt);
+  player.swingT = Math.max(0, player.swingT - dt);
+  player.invuln = Math.max(0, player.invuln - dt);
+
+  // --- wave spawning ---
+  if (spawnQueue.length > 0) {
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnEnemy(spawnQueue.shift());
+      spawnTimer = Math.max(0.28, 0.75 - wave * 0.04);
+    }
+  } else if (waveCleared()) {
+    breatherTimer += dt;
+    if (breatherTimer > CFG.waveBreather) {
+      breatherTimer = 0;
+      score += 50 * wave;
+      addFloater(player.x, player.y - 16, 'WAVE BONUS +' + 50 * wave, PAL.volt);
+      startWave(wave + 1);
+    }
+  } else {
+    breatherTimer = 0;
+  }
+
+  // --- enemies ---
+  const slow = player.relics.frost ? CFG.frostSlow : 1;
+  for (const e of [...enemies]) {
+    e.flash = Math.max(0, e.flash - dt);
+    e.hitCd = Math.max(0, e.hitCd - dt);
+    e.wob += dt * 6;
+    // Ember burn over time.
+    if (e.burnT > 0) {
+      e.burnT -= dt;
+      e.hp -= e.burnDps * dt;
+      if (Math.random() < dt * 8) particles.push({
+        x: e.x + rand(-4, 4), y: e.y - 4, vx: rand(-6, 6), vy: rand(-22, -10),
+        t: 0.4, max: 0.4, color: PAL.ember, size: 2,
+      });
+      if (e.hp <= 0) { killEnemy(e); continue; }
+    }
+    // Chase the player.
+    const a = Math.atan2(player.y - e.y, player.x - e.x);
+    const sp = e.speed * slow;
+    e.x += Math.cos(a) * sp * dt;
+    e.y += Math.sin(a) * sp * dt;
+    // Gentle separation so enemies don't stack exactly.
+    for (const o of enemies) {
+      if (o === e) continue;
+      const d = dist(e.x, e.y, o.x, o.y);
+      const min = e.r + o.r - 2;
+      if (d > 0.01 && d < min) {
+        const push = (min - d) * 0.5;
+        const pa = Math.atan2(e.y - o.y, e.x - o.x);
+        e.x += Math.cos(pa) * push;
+        e.y += Math.sin(pa) * push;
+      }
+    }
+    e.x = clamp(e.x, e.r, W - e.r);
+    e.y = clamp(e.y, e.r, H - e.r);
+    // Contact damage (with per-enemy cooldown so one touch = one hit).
+    if (e.hitCd <= 0 && dist(e.x, e.y, player.x, player.y) < e.r + player.r - 1) {
+      e.hitCd = 0.8;
+      hurtPlayer(e.dmg, e.x, e.y);
+      if (state !== 'playing') return;
+    }
+  }
+
+  // --- pickups ---
+  for (const p of [...pickups]) {
+    p.t += dt;
+    p.life -= dt;
+    if (p.life <= 0) { pickups.splice(pickups.indexOf(p), 1); continue; }
+    if (dist(p.x, p.y, player.x, player.y) < player.r + 10) {
+      pickups.splice(pickups.indexOf(p), 1);
+      applyRelic(p.kind);
+    }
+  }
+
+  // --- particles / floaters / lightning ---
+  for (const pt of [...particles]) {
+    pt.t -= dt;
+    pt.x += pt.vx * dt;
+    pt.y += pt.vy * dt;
+    pt.vx *= 0.94; pt.vy *= 0.94;
+    if (pt.t <= 0) particles.splice(particles.indexOf(pt), 1);
+  }
+  for (const f of [...floaters]) {
+    f.t -= dt;
+    f.y -= 14 * dt;
+    if (f.t <= 0) floaters.splice(floaters.indexOf(f), 1);
+  }
+  for (const v of [...voltFx]) {
+    v.t -= dt;
+    if (v.t <= 0) voltFx.splice(voltFx.indexOf(v), 1);
+  }
+}
+</script>
+
+<script>
+// ---------- Rendering (chunky pixel sprites, drawn with rects) ----------
+function px(x, y, w, h, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x), Math.round(y), w, h);
+}
+
+function drawBackground() {
+  ctx.fillStyle = PAL.bg;
+  ctx.fillRect(0, 0, W, H);
+  // Grid.
+  ctx.fillStyle = PAL.grid;
+  for (let x = 16; x < W; x += 32) ctx.fillRect(x, 0, 1, H);
+  for (let y = 16; y < H; y += 32) ctx.fillRect(0, y, W, 1);
+  // Decorative rift specks.
+  for (const d of bgDots) ctx.fillRect(d.x | 0, d.y | 0, 2, 2);
+  // Arena border.
+  ctx.strokeStyle = PAL.border;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(3, 3, W - 6, H - 6);
+}
+
+function drawHeart(x, y, filled) {
+  const c = filled ? PAL.heart : PAL.heartEmpty;
+  px(x, y + 1, 2, 2, c); px(x + 6, y + 1, 2, 2, c);
+  px(x, y, 8, 3, c);
+  px(x + 1, y + 3, 6, 2, c);
+  px(x + 2, y + 5, 4, 2, c);
+  px(x + 3, y + 7, 2, 1, c);
+}
+
+function drawPlayer() {
+  const p = player;
+  const blink = p.invuln > 0 && Math.floor(time * 14) % 2 === 0;
+  if (blink) return; // invulnerability blink
+  const x = p.x - 7, y = p.y - 8;
+  // Cloak (teal) with darker hem.
+  px(x + 2, y + 4, 10, 9, PAL.player);
+  px(x + 2, y + 11, 10, 2, PAL.playerDark);
+  px(x + 1, y + 6, 2, 6, PAL.playerDark);
+  px(x + 11, y + 6, 2, 6, PAL.playerDark);
+  // Hood + face.
+  px(x + 3, y, 8, 5, PAL.playerDark);
+  px(x + 4, y + 2, 6, 4, PAL.skin);
+  px(x + 5, y + 3, 2, 1, '#1a1a2e'); // eyes
+  px(x + 8, y + 3, 2, 1, '#1a1a2e');
+  // Sword in the aim direction (a short blade line).
+  const sx = p.x + Math.cos(p.face) * 10, sy = p.y + Math.sin(p.face) * 10;
+  const ex = p.x + Math.cos(p.face) * 16, ey = p.y + Math.sin(p.face) * 16;
+  ctx.strokeStyle = '#dfe6ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+  // Swing arc flash.
+  if (p.swingT > 0) {
+    ctx.globalAlpha = p.swingT / 0.18 * 0.7;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, CFG.attackRange * 0.8, p.swingAngle - CFG.attackArc / 2, p.swingAngle + CFG.attackArc / 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+}
+
+function drawEnemy(e) {
+  const wob = Math.sin(e.wob) * 1;
+  const flash = e.flash > 0;
+  const c = flash ? PAL.white : e.color;
+  const d = flash ? PAL.white : e.dark;
+  if (e.type === 'slime') {
+    const x = e.x - 8, y = e.y - 6 + wob * 0.5;
+    px(x + 2, y, 12, 4, c);
+    px(x, y + 3, 16, 6, c);
+    px(x + 2, y + 8, 12, 3, d);
+    px(x + 4, y + 4, 2, 2, '#101018'); // eyes
+    px(x + 10, y + 4, 2, 2, '#101018');
+  } else if (e.type === 'shard') {
+    const cx = e.x, cy = e.y + wob * 0.5;
+    px(cx - 2, cy - 8, 4, 4, c);
+    px(cx - 5, cy - 4, 10, 4, c);
+    px(cx - 6, cy, 12, 3, d);
+    px(cx - 3, cy + 3, 6, 3, c);
+    px(cx - 1, cy - 2, 2, 2, PAL.white);
+  } else { // brute
+    const x = e.x - 12, y = e.y - 10 + wob * 0.5;
+    px(x + 4, y, 4, 4, d); px(x + 16, y, 4, 4, d); // spikes
+    px(x + 2, y + 3, 20, 8, c);
+    px(x, y + 8, 24, 8, c);
+    px(x + 4, y + 14, 16, 5, d);
+    px(x + 5, y + 7, 3, 3, '#ff4d6d'); // eyes
+    px(x + 16, y + 7, 3, 3, '#ff4d6d');
+  }
+  // Tiny HP bar for tough enemies.
+  if (e.maxHp > 2) {
+    const w = e.r * 2;
+    px(e.x - w / 2, e.y - e.r - 6, w, 2, '#00000088');
+    px(e.x - w / 2, e.y - e.r - 6, w * Math.max(0, e.hp / e.maxHp), 2, PAL.danger);
+  }
+}
+
+function drawPickup(p) {
+  const bob = Math.sin(p.t * 5) * 2;
+  const y = p.y + bob;
+  const blink = p.life < 3 && Math.floor(time * 8) % 2 === 0;
+  if (blink) return;
+  const r = RELICS[p.kind];
+  // Glow diamond + glyph.
+  px(p.x - 6, y - 6, 12, 12, r.color);
+  px(p.x - 4, y - 4, 8, 8, '#0d0b1e');
+  if (p.kind === 'ember') { px(p.x - 2, y - 3, 4, 7, r.color); px(p.x - 1, y - 5, 2, 2, r.color); }
+  else if (p.kind === 'frost') { px(p.x - 4, y - 1, 8, 2, r.color); px(p.x - 1, y - 4, 2, 8, r.color); }
+  else { px(p.x - 1, y - 5, 3, 4, r.color); px(p.x - 3, y - 1, 4, 3, r.color); px(p.x - 1, y + 2, 3, 3, r.color); }
+}
+
+function drawHUD() {
+  // Hearts.
+  for (let i = 0; i < player.maxHp; i++) drawHeart(10 + i * 12, 8, i < player.hp);
+  // Score / wave / kills.
+  ctx.fillStyle = PAL.ink;
+  ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('SCORE ' + score, 10, 34);
+  ctx.fillText('WAVE ' + Math.max(1, wave), 10, 46);
+  ctx.fillText('KILLS ' + kills, 10, 58);
+  // Owned relics, top-right.
+  const owned = Object.keys(player.relics).filter((k) => player.relics[k]);
+  ctx.textAlign = 'right';
+  owned.forEach((k, i) => {
+    ctx.fillStyle = RELICS[k].color;
+    ctx.fillText('◆ ' + RELICS[k].name, W - 10, 18 + i * 13);
+  });
+  ctx.textAlign = 'left';
+  // Wave breather countdown.
+  if (spawnQueue.length === 0 && enemies.length === 0 && state === 'playing' && wave > 0) {
+    const left = Math.max(0, CFG.waveBreather - breatherTimer);
+    ctx.fillStyle = PAL.volt;
+    ctx.font = 'bold 12px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('NEXT WAVE IN ' + left.toFixed(1), W / 2, 24);
+    ctx.textAlign = 'left';
+  }
+}
+
+function render() {
+  ctx.save();
+  if (shake > 0.2) {
+    ctx.translate(rand(-shake, shake) * 0.5, rand(-shake, shake) * 0.5);
+  }
+  drawBackground();
+  for (const p of pickups) drawPickup(p);
+  for (const e of enemies) drawEnemy(e);
+  if (state !== 'menu') drawPlayer();
+  // Particles.
+  for (const pt of particles) {
+    ctx.globalAlpha = Math.max(0, pt.t / pt.max);
+    px(pt.x, pt.y, pt.size, pt.size, pt.color);
+  }
+  ctx.globalAlpha = 1;
+  // Chain lightning.
+  for (const v of voltFx) {
+    ctx.globalAlpha = Math.max(0, v.t / 0.16);
+    ctx.strokeStyle = PAL.volt;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    const mx = (v.x1 + v.x2) / 2 + rand(-5, 5), my = (v.y1 + v.y2) / 2 + rand(-5, 5);
+    ctx.moveTo(v.x1, v.y1); ctx.lineTo(mx, my); ctx.lineTo(v.x2, v.y2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // Floating score text.
+  ctx.font = 'bold 10px "Courier New", monospace';
+  for (const f of floaters) {
+    ctx.globalAlpha = Math.max(0, f.t / 0.9);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x - ctx.measureText(f.text).width / 2, f.y);
+  }
+  ctx.globalAlpha = 1;
+  if (state === 'playing' || state === 'paused') drawHUD();
+  ctx.restore();
+}
+
+// ---------- Main loop ----------
+let lastT = 0;
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (t - lastT) / 1000 || 0.016);
+  lastT = t;
+  if (state === 'playing') update(dt);
+  render();
+}
+requestAnimationFrame(loop);
+
+// ---------- Input wiring ----------
+window.addEventListener('keydown', (e) => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.code === 'KeyP' || e.code === 'Escape') togglePause();
+  if (e.code === 'KeyR' && (state === 'gameover' || state === 'playing' || state === 'paused')) startGame();
+  if (e.code === 'Enter' && state === 'menu') startGame();
+});
+window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+canvas.addEventListener('mousemove', (e) => {
+  const p = toGameCoords(e.clientX, e.clientY);
+  mouse.x = p.x; mouse.y = p.y; mouse.inside = true;
+});
+canvas.addEventListener('mouseleave', () => { mouse.inside = false; });
+canvas.addEventListener('mousedown', (e) => {
+  if (e.button === 0) { mouse.down = true; doAttack(); }
+});
+window.addEventListener('mouseup', () => { mouse.down = false; });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Touch: virtual joystick (left zone) + attack button (right).
+joyZone.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  joy.active = true; joy.id = t.identifier;
+  joy.baseX = t.clientX; joy.baseY = t.clientY;
+  joy.dx = 0; joy.dy = 0;
+  joyBase.style.display = 'block';
+  joyKnob.style.display = 'block';
+  joyBase.style.left = t.clientX + 'px';
+  joyBase.style.top = t.clientY + 'px';
+  joyKnob.style.left = t.clientX + 'px';
+  joyKnob.style.top = t.clientY + 'px';
+}, { passive: false });
+joyZone.addEventListener('touchmove', (e) => {
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (t.identifier !== joy.id) continue;
+    let dx = t.clientX - joy.baseX, dy = t.clientY - joy.baseY;
+    const len = Math.hypot(dx, dy), max = 30;
+    if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+    joy.dx = dx / max; joy.dy = dy / max;
+    joyKnob.style.left = (joy.baseX + dx) + 'px';
+    joyKnob.style.top = (joy.baseY + dy) + 'px';
+  }
+}, { passive: false });
+function joyEnd(e) {
+  for (const t of e.changedTouches) {
+    if (t.identifier !== joy.id) continue;
+    joy.active = false; joy.id = null; joy.dx = 0; joy.dy = 0;
+    joyBase.style.display = 'none';
+    joyKnob.style.display = 'none';
+  }
+}
+joyZone.addEventListener('touchend', joyEnd);
+joyZone.addEventListener('touchcancel', joyEnd);
+atkBtn.addEventListener('touchstart', (e) => { e.preventDefault(); doAttack(); }, { passive: false });
+
+// Buttons.
+$('startBtn').addEventListener('click', startGame);
+$('restartBtn').addEventListener('click', startGame);
+$('resumeBtn').addEventListener('click', togglePause);
+
+// ---------- Self-test (only with ?selftest=1) ----------
+// Exercises the real game loop headlessly: starts a run, moves, attacks,
+// picks up a relic, pauses/resumes, then reports into #selftest.
+const SELFTEST = new URLSearchParams(location.search).has('selftest');
+let selftestErrors = 0;
+if (SELFTEST) {
+  document.getElementById('selftest').classList.add('on');
+  window.addEventListener('error', (e) => { selftestErrors++; console.error('SELFTEST ERROR:', e.message); });
+  window.addEventListener('load', () => setTimeout(runSelfTest, 200));
+}
+function runSelfTest() {
+  try {
+    startGame();
+    // Move right briefly, then attack a planted enemy.
+    keys['ArrowRight'] = true;
+    setTimeout(() => { keys['ArrowRight'] = false; }, 600);
+    spawnEnemy('slime', player.x + 24, player.y);
+    spawnEnemy('shard', player.x - 24, player.y);
+    player.face = 0;
+    setTimeout(() => doAttack(), 300);
+    setTimeout(() => { spawnPickup(player.x + 4, player.y, 'ember'); }, 500);
+    setTimeout(() => { togglePause(); togglePause(); }, 900); // pause + resume
+    setTimeout(() => {
+      const relics = Object.keys(player.relics).filter((k) => player.relics[k]).join(',') || 'none';
+      const ok = selftestErrors === 0 && state === 'playing';
+      document.getElementById('selftest').textContent =
+        (ok ? 'SELFTEST OK' : 'SELFTEST FAIL') +
+        ' errors=' + selftestErrors +
+        ' state=' + state +
+        ' wave=' + wave +
+        ' enemies=' + enemies.length +
+        ' kills=' + kills +
+        ' score=' + score +
+        ' hp=' + player.hp +
+        ' relics=' + relics;
+    }, 3000);
+  } catch (err) {
+    selftestErrors++;
+    document.getElementById('selftest').textContent = 'SELFTEST FAIL exception: ' + err.message;
+  }
+}
+</script>
+</body>
+</html>
